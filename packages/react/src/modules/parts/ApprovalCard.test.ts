@@ -271,3 +271,22 @@ test('on an Arabic page the line of a tool call keeps a phone number in order af
     assert.match(line ?? '', /<bdi dir="ltr">0555 12 34 56<\/bdi>/);
   }
 });
+
+test('on an Arabic page a line whose names all read from the left draws as it does on main', () => {
+  const call = { ...CALL, arguments: { title: 'Piranesi', city: 'Alger' } };
+  for (const activity of [{ call, result: 'ok' }, { call, approval: { status: 'approved' as const } }]) {
+    const line = /<span class="aic-tool-args">(.*?)<\/span>/.exec(drawn(activity, { locale: 'ar' }))?.[1];
+    assert.equal(line, 'title Piranesi, city Alger');
+    assert.ok(!line?.includes('<bdi'), line);
+  }
+});
+
+test('on an Arabic page a call with nothing to show draws no argument span', () => {
+  for (const args of [{}, { note: '' }]) {
+    const call = { ...CALL, arguments: args };
+    for (const activity of [{ call, result: 'ok' }, { call, approval: { status: 'approved' as const } }]) {
+      const page = drawn(activity, { locale: 'ar' });
+      assert.ok(!page.includes('aic-tool-args'), page);
+    }
+  }
+});

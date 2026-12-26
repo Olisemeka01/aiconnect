@@ -46,6 +46,9 @@ function argumentNodes(args: Record<string, unknown>, dir: ModuleMessages['dir']
   const pairs = Object.entries(args)
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([name, value]) => ({ name, value: typeof value === 'string' ? value : JSON.stringify(value) }));
+  if (pairs.length === 0) {
+    return '';
+  }
   const summary = pairs.map(({ name, value }) => `${name} ${value}`).join(', ');
   // Cut by characters, as the address labels of the answer are, so an emoji or a rare CJK character at the cut is
   // not split into half of a surrogate pair, which the row would draw as a replacement character. A character takes
@@ -58,13 +61,17 @@ function argumentNodes(args: Record<string, unknown>, dir: ModuleMessages['dir']
   if (dir !== 'rtl') {
     return summary;
   }
-  // On an Arabic or Hebrew page, a value that reads out of order there, such as a phone number after an Arabic
-  // name, takes its own direction on a <bdi>, as the card's fields do. A value with Arabic or Hebrew in it reads
-  // as its page does.
+  // On an Arabic or Hebrew page, only a value that follows an Arabic or Hebrew name takes its own direction on a
+  // <bdi>, as the card's fields do: the name starts a run that reads from the right, and a value that reads out of
+  // order there, such as a phone number, needs a direction of its own. After a name that reads from the left the
+  // whole line is one run that already reads in order, so a <bdi> there would split the line and let a value at its
+  // end move, which the page drew better without. A value with Arabic or Hebrew in it reads as its page does.
   return pairs.map(({ name, value }, at) => (
     <Fragment key={at}>
       {at > 0 ? ', ' : ''}
-      {name} {OUT_OF_ORDER.test(value) && !RIGHT_TO_LEFT.test(value) ? <bdi dir="ltr">{value}</bdi> : value}
+      {name} {RIGHT_TO_LEFT.test(name) && OUT_OF_ORDER.test(value) && !RIGHT_TO_LEFT.test(value)
+        ? <bdi dir="ltr">{value}</bdi>
+        : value}
     </Fragment>
   ));
 }
